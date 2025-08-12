@@ -64,6 +64,16 @@ let
       env = XCURSOR_SIZE,24
       env = QT_QPA_PLATFORMTHEME,qt5ct
       env = OLLAMA_HOST,http://10.1.1.12:2701
+      env = QT_IM_MODULE, fcitx
+      env = XMODIFIERS, @im=fcitx
+      env = SDL_IM_MODULE, fcitx
+      env = GLFW_IM_MODULE, ibus
+      env = INPUT_METHOD, fcitx
+      env = ELECTRON_OZONE_PLATFORM_HINT,auto
+      env = QT_QPA_PLATFORM, wayland
+      env = QT_QPA_PLATFORMTHEME, kde
+      env = XDG_MENU_PREFIX, plasma-
+      env = TERMINAL,foot
 
       # Monitor configuration
       monitor=,preferred,auto,auto
@@ -170,7 +180,7 @@ let
       $Tertiary = Shift
       $Alternate = Alt
 
-      # ################### It just works™ keybinds ###################
+      #+! System Controls
       # Volume
       bindl = ,XF86AudioMute, exec, pactl set-sink-mute @DEFAULT_SINK@ toggle
       bindle=, XF86AudioRaiseVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
@@ -180,7 +190,7 @@ let
       bindle=, XF86MonBrightnessUp, exec, brightnessctl set '12.75+' && hyprctl dispatch global quickshell:osdShow
       bindle=, XF86MonBrightnessDown, exec, brightnessctl set '12.75-' && hyprctl dispatch global quickshell:osdShow
 
-      # ####################################### Applications ########################################
+      #+! Applications
       # Music
       bind = $Primary$Secondary, M, exec, tidal-hifi
       bind = $Primary$Secondary$Tertiary, M, exec, env -u NIXOS_OZONE_WL cider --use-gl=desktop
@@ -210,24 +220,29 @@ let
       bind = $Primary$Secondary, N, exec, gammastep -O +3000 &
       bind = $Primary$Secondary$Alternate, N, exec, gammastep -0 +6500 &
 
-      # Actions
+      #+! Window Actions
       bind = $Primary$Secondary, Period, exec, pkill fuzzel || ~/.local/bin/fuzzel-emoji
       bind = $Alternate, F4, killactive,
       bind = $Secondary$Alternate, Space, togglefloating, 
       bind = $Secondary$Alternate, Q, exec, hyprctl kill
 
-      # Screenshot, Record, OCR, Color picker, Clipboard history
+      #+! Screenshot & Recording
       bind = $Secondary$Tertiary, 4, exec, grim -g "$(slurp -d -c D1E5F4BB -b 1B232866 -s 00000000)" - | wl-copy
+      bind = $Secondary$Tertiary, 5, exec, ~/.config/quickshell/ii/scripts/record.sh # Record region (no sound)
+      bind = $Secondary$Alternate, 5, exec, ~/.config/quickshell/ii/scripts/record --sound
+      bind = $Secondary$Tertiary$Alternate, 5, exec, ~/.config/quickshell/ii/scripts/record.sh --fullscreen-sound
+      bind = Super+Shift+Alt, mouse:273, exec, ~/.config/quickshell/ii/scripts/ai/primary-buffer-query.sh # AI summary for selected text
       bindl =,Print,exec,grim - | wl-copy
       bind = $Secondary$Alternate, C, exec, hyprpicker -a
       bind = $Primary$Alternate, Space, exec, cliphist list | wofi -Iim --dmenu | cliphist decode | wl-copy && wtype -M ctrl v -M ctrl
       bind = $Secondary$Alternate, V, exec, cliphist list | wofi -Iim --dmenu | cliphist decode | wl-copy && wtype -M ctrl v -M ctrl
 
-      # Text-to-image OCR
+      #+! Text Recognition (OCR)
       bind = $Primary$Secondary$Tertiary,S,exec,grim -g "$(slurp -d -c D1E5F4BB -b 1B232866 -s 00000000)" "tmp.png" && tesseract "tmp.png" - | wl-copy && rm "tmp.png"
       bind = $Secondary$Tertiary,T,exec,grim -g "$(slurp -d -c D1E5F4BB -b 1B232866 -s 00000000)" "tmp.png" && tesseract -l eng "tmp.png" - | wl-copy && rm "tmp.png"
 
       # Media controls
+      #+! Media Controls
       bind = $Secondary$Tertiary, N, exec, playerctl next || playerctl position `bc <<< "100 * $(playerctl metadata mpris:length) / 1000000 / 100"`
       bindl  = , XF86AudioNext, exec, playerctl next 
       bindl  = , XF86AudioPrev, exec, playerctl previous
@@ -235,12 +250,14 @@ let
       bind = $Secondary$Tertiary, B, exec, playerctl previous
       bind = $Secondary$Tertiary, P, exec, playerctl play-pause
 
+      #+! System Actions
       # Lock screen
       bind = $Primary$Secondary, L, exec, loginctl lock-session
 
-      # ##################################### Quickshell keybinds #####################################
+      #+! Quickshell Interface
       # Quickshell restart (equivalent to the old AGS restart)
       bindr = $Primary$Secondary, R, exec, pkill quickshell; quickshell -c ii &
+      bind = $Primary$Secondary, T, exec, ~/.config/quickshell/scripts/colors/switchwall.sh
       
       # Desktop environment controls (converted from AGS to Quickshell)
       bind = $Alternate, Tab, exec, hyprctl dispatch global quickshell:overviewToggle
@@ -251,7 +268,7 @@ let
       bind = $Secondary, Comma, exec, hyprctl dispatch global quickshell:settingsToggle
       bind = $Secondary$Alternate, Slash, exec, hyprctl dispatch global quickshell:cheatsheetToggle
 
-      # ########################### Keybinds for Hyprland ############################
+      #+! Window Management
       # Swap windows
       bind = $Secondary$Tertiary, left, movewindow, l
       bind = $Secondary$Tertiary, right, movewindow, r
@@ -266,7 +283,7 @@ let
       bind = $Secondary, BracketLeft, movefocus, l
       bind = $Secondary, BracketRight, movefocus, r
 
-      # Workspace navigation
+      #+! Workspace Navigation
       bind = $Primary$Secondary, right, workspace, +1
       bind = $Primary$Secondary, left, workspace, -1
       bind = $Primary$Secondary, BracketLeft, workspace, -1
@@ -282,12 +299,13 @@ let
       binde = $Secondary, Semicolon, splitratio, -0.1
       binde = $Secondary, Apostrophe, splitratio, 0.1
 
+      #+! Window States
       # Fullscreen
       bind = $Primary$Secondary, F, fullscreen, 0
       bind = $Primary$Secondary, D, fullscreen, 1
       bind = $Secondary$Alternate, F, fullscreenstate, 0
 
-      # Workspace switching
+      #+! Workspace Switching
       bind = $Secondary, 1, workspace, 1
       bind = $Secondary, 2, workspace, 2
       bind = $Secondary, 3, workspace, 3
@@ -302,7 +320,7 @@ let
       bind = $Alternate, Tab, cyclenext
       bind = $Alternate, Tab, bringactivetotop,   # bring it to the top
 
-      # Move window to workspace
+      #+! Move Windows to Workspace
       bind = $Secondary$Alternate, 1, movetoworkspacesilent, 1
       bind = $Secondary$Alternate, 2, movetoworkspacesilent, 2
       bind = $Secondary$Alternate, 3, movetoworkspacesilent, 3
@@ -315,6 +333,7 @@ let
       bind = $Secondary$Alternate, 0, movetoworkspacesilent, 10
       bind = $Secondary$Alternate, S, movetoworkspacesilent, special
 
+      #+! Mouse Controls
       # Mouse workspace scrolling
       bind = $Secondary, mouse_up, workspace, +1
       bind = $Secondary, mouse_down, workspace, -1
@@ -329,8 +348,17 @@ let
       bind = $Primary$Secondary, Backslash, resizeactive, exact 640 480
 
       # Quickshell integration and desktop environment
-      exec-once = quickshell -vv -c ii > /tmp/quickshell.log
+      exec-once = quickshell -c ii
       exec-once = wl-paste --watch cliphist store
+      exec-once = ~/.config/hypr/hyprland/scripts/start_geoclue_agent.sh
+      exec-once = gnome-keyring-daemon --start --components=secrets
+      exec-once = /usr/lib/polkit-kde-authentication-agent-1 || /usr/libexec/polkit-kde-authentication-agent-1  || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 || /usr/libexec/polkit-gnome-authentication-agent-1
+      exec-once = hypridle
+      exec-once = dbus-update-activation-environment --all
+      exec-once = sleep 1 && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP # Some fix idk
+      exec-once = hyprpm reload
+      exec-once = easyeffects --gapplication-service
+
     '';
 
     # 🎨 Quickshell Configuration (still using rich config)
