@@ -5,6 +5,8 @@
   imports = [ 
     inputs.ags.homeManagerModules.default
     inputs.dots-hyprland.homeManagerModules.default
+    ../home/system/hyte-touch.nix
+    ../home/system/rgb-gradient.nix
   ];
 
   # dots-hyprland configuration for esnixi
