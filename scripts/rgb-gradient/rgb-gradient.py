@@ -66,7 +66,7 @@ def run_client():
                     break
                 color = RGBColor(*lerp(c1, c2, step / STEPS))
                 for device in client.devices:
-                    device.set_color(color)
+                    device.set_color(color, fast=True)
                 time.sleep(DELAY)
 
 while True:
