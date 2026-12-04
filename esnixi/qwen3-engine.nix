@@ -3,9 +3,10 @@
 # qwen3-engine.nix -- the qwen3-27b-5090 native engine as the 5090 coder.
 # Thin wrapper around the upstream flake's NixOS module
 # (inputs.qwen27b.nixosModules.qwen27b), applying the machine-specific
-# contract: port 8010 (the vllm-switcher / OmniRoute wire identity), the
-# gpu_launch.py flock lease, Conflicts=vllm.service, the vllm user, the
-# vLLM model dir, and the measured concurrency / KV / prefix-cache values.
+# contract: port 8010 (the OmniRoute wire identity), the gpu_launch.py flock
+# lease, the vllm user, the shared HF model dir (my.paths.vllmModels), and the
+# measured concurrency / KV / prefix-cache values. (The names keep the "vllm"
+# prefix for on-disk/uid continuity; the source-built vLLM coder is gone.)
 #
 # The upstream flake (celesrenata/qwen3-27b-5090) builds:
 #   engine    -- libq27.so + q27-sfcheck (CUDA 13.3 + CUTLASS v4.8, sm_120a)
@@ -106,7 +107,7 @@ in
       # Machine contract (overrides the flake module's README defaults). The
       # port comes from execStart below (the switcher's loopback port).
       servedModelName = "qwen3.8-27b-nvfp4";
-      vision = "off";  # text coder; the :8011 container handles images
+      vision = "host";  # ViT in pinned host RAM (0 VRAM, no KV cost); the retired :8011 vision container is not used
       stateHostCacheGiB = cfg.stateHostCacheGiB;
       maxSeqs = cfg.maxSeqs;
       maxTokens = cfg.maxTokens;
@@ -117,7 +118,6 @@ in
       # the server loads CUDA weights, same pattern as the vLLM unit.
       gpuLockFile = "/run/arcane-gpu/5090.lock";
       requires = [ "arcane-gpu-lock.service" ];
-      conflicts = [ "vllm.service" "vllm-5090-fallback.service" ];
       extraPath = [ pkgs.python3 ];
       extraEnv = {
         HF_TOKEN_PATH = "${config.sops.secrets.huggingface_token.path}";

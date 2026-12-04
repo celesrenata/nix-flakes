@@ -10,7 +10,7 @@ let
   
   # Custom NVIDIA package with 580 drivers and 6.16 patches
   #base-nvidia-package = config.boot.kernelPackages.nvidiaPackages.mkDriver ({
-  nvidia-package = config.boot.kernelPackages.nvidiaPackages.latest;
+  #nvidia-package = config.boot.kernelPackages.nvidiaPackages.latest;
 
   #nvidia-package = base-nvidia-package // {
   #  open = base-nvidia-package.open.overrideAttrs (openAttrs: {
@@ -19,7 +19,14 @@ let
   #        --replace 'get_dev_pagemap(page_to_pfn(page), NULL)' 'get_dev_pagemap(page_to_pfn(page))'
   #    '';
   #  });
-  #};
+  nvidia-package = config.boot.kernelPackages.nvidiaPackages.mkDriver ({
+    version = "620.70.06";
+    sha256_64bit = "sha256-KRGOOr0IwHVZvMo9nHYjjQOUkK8DYqLlvPy+cgSv1LE=";
+    sha256_aarch64 = "";
+    openSha256 = "sha256-dV8vzniUl3UJoG2Q3KdoUJigLRuQeTniUfB670gb1Mw=";
+    settingsSha256 = "sha256-CFBRmXFJ9eAf5BRlHMBolahz1Pshr9giI7zcZC29oZ8=";
+    persistencedSha256 = "";
+  });
 in
 {
   services.avahi.publish.enable = true;

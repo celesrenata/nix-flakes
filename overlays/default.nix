@@ -26,6 +26,7 @@
     (import ./perplexity-desktop.nix)
     (import ./ltrace-skip-tests.nix)
     (import ./dcgm-skip-flaky-tests.nix)
+    (import ./lan-mouse-libgit2.nix)
   ];
 
   # Desktop environment overlays: theming, emoji picker, calculator, DP-3 filter
@@ -33,7 +34,6 @@
     (import ./materialyoucolor.nix)
     (import ./end-4-dots.nix)
     (import ./fuzzel-emoji.nix)
-    (import ./freerdp.nix)
     (import ./wofi-calc.nix)
     (import ./dots-hyprland-dp3-filter.nix inputs)
   ];
@@ -45,6 +45,7 @@
     (import ./latex.nix)
     (import ./nix-static.nix)
     (import ./mcp-servers.nix)
+    (import ./codex-aws-lc.nix)
   ];
 
   # Gaming overlays: Proton tweaks, VR, real SDL2
@@ -52,9 +53,12 @@
     inputs.protontweaks.overlay
     (import ./wivrn-fix.nix)
     (import ./sdl2-real.nix { inherit inputs; })
+    (import ./alvr-zstd.nix)
   ];
 
-  # AI/ML overlays: ComfyUI, vLLM, TensorRT, xformers binary, bitsandbytes
+  # AI/ML overlays: CUDA 13.3 pin, TensorRT, Ollama, xformers binary, distcc.
+  # (The source-built vLLM stack -- overlays/vllm.nix with its torch 2.13
+  # override -- was removed; the native qwen27b engine is the 5090 coder.)
   ai = [
     # Use CUDA 13 for Blackwell SM120 native support.
     #
@@ -72,12 +76,11 @@
         # Pin to cudaPackages_13_3 explicitly rather than the floating
         # cudaPackages_13 alias. The nixos-unstable channel advanced
         # cudaPackages_13 from 13.3 -> 13.4, and the nixpkgs cuda-bindings python
-        # module (pulled transitively through the vLLM dependency set) only knows
-        # a fixed set of CUDA versions and throws "Unsupported cuda-bindings
-        # version: 13.4". The entire AI accel stack here is written against 13.3
-        # (the cccl patch below targets 13.3.3, and esnixi/vllm.nix hardcodes
-        # cudaPackages_13_3 for its toolkit), so pin 13.3 for a consistent,
-        # buildable closure. Revisit once nixpkgs' cuda-bindings supports 13.4.
+        # module only knows a fixed set of CUDA versions and throws
+        # "Unsupported cuda-bindings version: 13.4". The entire AI accel stack
+        # here is written against 13.3 (the cccl patch below targets 13.3.3),
+        # so pin 13.3 for a consistent, buildable closure. Revisit once
+        # nixpkgs' cuda-bindings supports 13.4.
         cudaPackages = prev.cudaPackages_13_3.overrideScope (cudaFinal: cudaPrev: {
           cuda_compat = prev.runCommand "cuda_compat-stub-595.58.03" {
             meta = (cudaPrev.cuda_compat.meta or {}) // {
@@ -117,16 +120,15 @@
           # the real one. Remove this once nixpkgs updates the upstream pin.
           nccl = cudaPrev.nccl.overrideAttrs (old: {
             src = old.src.overrideAttrs (_: {
-              outputHash = "sha256-xUllfdWAL0Ee9P9T9CZC2ddkPRnSXZXgwApgO398i6g=";
+              outputHash = "sha256-3OYSPfhYABe8Aj0Or58Vzg9CmY4aRCaqLlEIYWm6RqU";
             });
           });
         });
       })
-    (import ./vllm.nix)
     (import ./tensorrt.nix)
+    (import ./torch-no-nvshmem.nix)
     (import ./ollama.nix)
     (import ./xformers-bin-0_0_28_post3.nix)
-    (import ./bitsandbytes.nix)
     (import ./distcc-builds.nix)
   ];
 }

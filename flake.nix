@@ -41,6 +41,10 @@
     # installed as the `qwen27b` NixOS service via esnixi/qwen3-engine.nix.
     qwen27b.url = "github:celesrenata/qwen3-27b-5090";
     qwen27b.inputs.nixpkgs.follows = "nixpkgs";
+    # Basalt (pinned) serving Inkling 2 Mini on the 5090; default-off wrapper in esnixi/inkling2-engine.nix.
+    # RATFIRE II (2026-11-30): pinned to the local inkling-2-mini-rtx-5090 checkout, branch ratfire2 (not yet pushed upstream).
+    inkling2.url = "git+file:///home/celes/sources/celesrenata/inkling-2-mini-rtx-5090?ref=ratfire5&rev=2fb12330879677334c8cf40989d6719eb0dc7e18";
+    inkling2.inputs.nixpkgs.follows = "nixpkgs";
 
     # Window managers and desktop environments
     hyprland.url = "github:hyprwm/Hyprland";                     # Official Hyprland flake (0.56)
@@ -118,7 +122,6 @@
             "mbedtls-2.28.10"
             "nodejs-20.20.2"
             "nodejs-slim-20.20.2"
-            "python3.14-vllm-0.27.1"
             "tmate-unstable-2022-08-07"
           ];
         };

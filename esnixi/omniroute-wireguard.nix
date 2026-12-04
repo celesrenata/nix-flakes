@@ -44,7 +44,7 @@
   };
 
   systemd.services.omniroute-vllm-proxy = {
-    description = "Expose the authenticated vLLM switcher only through WireGuard";
+    description = "Expose the 5090 coder (nginx 2701 -> qwen27b) only through WireGuard";
     after = [ "wireguard-omniroute.service" "nginx.service" ];
     wants = [ "wireguard-omniroute.service" ];
     wantedBy = [ "multi-user.target" ];

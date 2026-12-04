@@ -117,9 +117,17 @@ sudo systemctl restart qwen3-native-engine.service
 #   scripts/needle_test.py --tokens 190000 --needles 16   (from a dev checkout)
 ```
 
-## 5. Rollback (always available)
+## 5. Rollback
 
-The engine is default-off and conflicts-gated, so rollback is trivial:
+> **2026-11-10:** the source-built vLLM coder (`esnixi/vllm.nix`,
+> `overlays/vllm.nix`, `vllm.service`, `vllm-5090-fallback`, `vllm-switcher`)
+> was removed from the flake. The native engine is the only 5090 coder and
+> there is no in-config vLLM fallback any more. The steps below that start
+> `vllm.service` or edit `esnixi/vllm.nix` no longer apply; the only rollback
+> is a previous NixOS generation (`nixos-rebuild switch --rollback`) or
+> restoring those files from git history.
+
+Historical (pre-removal) rollback, kept for reference:
 
 ```bash
 # Fast: just hand the card back to vLLM.

@@ -22,7 +22,6 @@
   # Development packages
   home.packages = with pkgs; [
     # Development Tools
-    amazon-q-cli
     jetbrains-toolbox
     git
     git-lfs

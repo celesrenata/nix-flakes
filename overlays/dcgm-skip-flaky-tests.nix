@@ -1,27 +1,28 @@
 # dcgm-skip-flaky-tests
 #
 # dcgm 4.3.1 runs its CTest suite under `doCheck` (ctestCheckHook) in the
-# nixpkgs derivation, which already carries a `disabledTests` list for cases
-# that cannot pass in the sandbox (no /sys, plugin-dir layout assumptions).
-# On this nixpkgs pin three further tests fail inside the Nix build sandbox and
-# abort the build (exit 1, "99% tests passed, 3 tests failed out of 411"):
+# nixpkgs derivation.
 #
-#   - ChildProcess GetStdErrBuffer blocks on stderr reads when indicated -
-#     process does not generate error   (timing/pipe behavior under sandbox)
-#   - Ignore error codes validation tests
-#   - PluginLib::SetIgnoreErrorCodesParam
+# History: on an earlier nixpkgs pin only three tests failed in the sandbox
+# (ChildProcess GetStdErrBuffer..., "Ignore error codes validation tests",
+# PluginLib::SetIgnoreErrorCodesParam) and were added to `disabledTests`.
 #
-# These are unit-test environment sensitivities, not defects in the dcgm daemon
-# consumed by esnixi/monitoring.nix. Append them to the existing disabledTests
-# so the check phase skips exactly those cases (ctestCheckHook turns the list
-# into a `ctest -E` exclusion) while the other 408 tests still run. Remove the
-# additions once the upstream derivation disables them itself.
+# On the current pin (catch2_3 3.16.1) ALL 408 tests fail in ~0.03s each with:
+#
+#     Error(s) in input:
+#       Unrecognised token: --colour-mode;ansi
+#
+# i.e. the Catch2 test binaries receive "--colour-mode;ansi" as a single
+# semicolon-joined argument (CMake list not split by the registered test
+# command), so no test body ever executes. This is a test-harness/arg-passing
+# incompatibility between dcgm's CTest registration and the Catch2 in this
+# nixpkgs, not a defect in the dcgm daemon consumed by esnixi/monitoring.nix,
+# and excluding tests by name cannot help because every test is affected.
+#
+# Skip the check phase entirely. Remove this once nixpkgs' dcgm (or its
+# Catch2 integration) is fixed upstream and the suite passes again.
 final: prev: {
   dcgm = prev.dcgm.overrideAttrs (old: {
-    disabledTests = (old.disabledTests or [ ]) ++ [
-      "ChildProcess GetStdErrBuffer blocks on stderr reads when indicated - process does not generate error"
-      "Ignore error codes validation tests"
-      "PluginLib::SetIgnoreErrorCodesParam"
-    ];
+    doCheck = false;
   });
 }

@@ -11,7 +11,7 @@
   '';
 
   security.wrappers.xfreerdp = {
-    source = "${pkgs.freerdp3Override}/bin/xfreerdp";
+    source = "${pkgs.freerdp}/bin/xfreerdp";
     owner = "root";
     group = "freerdp-usb";
     permissions = "u+rx,g+rx,o-rwx";

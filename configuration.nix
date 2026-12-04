@@ -502,7 +502,6 @@
     mlocate
     util-linux
     openssl
-    xsane
     simple-scan
     screen
     freerdp
@@ -520,7 +519,6 @@
 
     # Development Tools (not in profiles).
     uv
-    amazon-q-cli
     jetbrains-toolbox
     cowsay           # fun ascii art text
 

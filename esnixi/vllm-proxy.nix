@@ -1,11 +1,12 @@
 { ... }:
 
 {
-  imports = [ ./vllm.nix ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ];
+  imports = [ ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ];
 
-  # The mkyt native engine is the sole 5090 coder (replaced vLLM). The
-  # vllm-switcher was retired (Option 2b), so OmniRoute reaches the coder
-  # directly on 8010 rather than through the switcher's 8011 front door.
+  # The mkyt native engine is the sole 5090 coder. The source-built vLLM
+  # coder (esnixi/vllm.nix: vllm.service, vllm-5090-fallback, vllm-switcher)
+  # and its overlay were removed, so there is no vLLM rollback path any more;
+  # OmniRoute reaches the coder directly on 8010.
   my.engines.qwen3Native.enable = true;
   # Concurrency 4. KV pool = AUTO-FILL (0), which is the true reliable maximum.
   #
