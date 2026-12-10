@@ -1,0 +1,19 @@
+#!/run/current-system/sw/bin/bash
+# gpuq: submit to and inspect the FOXFIRE GPU queue (runs on esnixi).
+#   gpuq submit NAME SCRIPT [--after JOBID]... [--cap SECONDS]   print the job id; SCRIPT is copied, run by bash with GPUQ_JOB set
+#   gpuq status [JOBID]                                          every job (or one): state, attempt, rc
+#   gpuq wait JOBID                                              block until it is succeeded, failed or blocked; exit code 0 only for succeeded
+#   gpuq log JOBID                                               its stdout and stderr
+export PATH=/run/current-system/sw/bin:/run/wrappers/bin:$PATH
+Q=${GPUQ_DIR:-/var/lib/foxfire/gpuq}; mkdir -p $Q/jobs
+case "$1" in
+  submit) shift; name=$1; script=$2; shift 2; id="$(date +%Y%m%d-%H%M%S)-$name"; J=$Q/jobs/$id; mkdir -p $J.tmp
+    cp "$script" $J.tmp/cmd.body; printf '#!/run/current-system/sw/bin/bash\nexport GPUQ_JOB=%s GPUQ_JOB_DIR=%s\n' "$id" "$J" > $J.tmp/cmd; cat $J.tmp/cmd.body >> $J.tmp/cmd; rm $J.tmp/cmd.body
+    while [ $# -gt 0 ]; do case "$1" in --after) echo "$2" >> $J.tmp/after; shift 2;; --cap) echo "$2" > $J.tmp/cap; shift 2;; *) echo "unknown $1" >&2; exit 2;; esac; done
+    echo queued > $J.tmp/state; mv $J.tmp $J; echo $id ;;
+  status) if [ -n "$2" ]; then J=$Q/jobs/$2; echo "$2 $(cat $J/state) attempt $(cat $J/attempt 2>/dev/null || echo 0) $(cat $J/result.json 2>/dev/null)"
+          else for d in $(ls -1 $Q/jobs | sort); do case $d in *.tmp) continue;; esac; echo "$d $(cat $Q/jobs/$d/state) attempt $(cat $Q/jobs/$d/attempt 2>/dev/null || echo 0)"; done; fi ;;
+  wait) while :; do s=$(cat $Q/jobs/$2/state 2>/dev/null); case $s in succeeded) exit 0;; failed|unsuccessful|blocked) exit 1;; esac; sleep 5; done ;;
+  log) cat $Q/jobs/$2/stdout $Q/jobs/$2/stderr ;;
+  *) sed -n 2,7p "$0"; exit 2 ;;
+esac

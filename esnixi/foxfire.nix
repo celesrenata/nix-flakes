@@ -1,0 +1,99 @@
+{ config, lib, pkgs, ... }:
+# foxfire.nix -- FOXFIRE: the primary Qwen4-35B-A3B inference endpoint on the 5090 (Basalt, R0M-KV), its compatibility front, telemetry and the
+# GPU experiment queue (gpuq). Source of truth: the qwen-4-35b-a3b-rtx-5090 repo (deploy/foxfire, tools/gpuq). Experimental homelab deployment:
+# the model's fidelity gates v1/v2 are FAIL; this is not a qualification.
+#
+# One GPU engine at a time: foxfire-qwen4 conflicts with inkling2-rtx (Inkling stays installed as a separate optional engine, started by hand).
+# The queue runner (foxfire-gpuq) stops whichever engine holds the card before a job and starts foxfire-qwen4 again as soon as nothing is queued.
+# Engine binaries are store paths built by the FOXFIRE flake on the Gremlins and imported here (rooted in /var/lib/foxfire/gcroots); a profile
+# pins one with its sha256, which the launcher checks before it starts.
+let
+  cfg = config.my.foxfire;
+  p = cfg.profiles.${cfg.profile};
+  serveEnv = "/nix/store/mq61277ykd8r0ch4xd4y2bwz15kkr4sr-python3-3.14.10-env";   # the measured serve interpreter (rooted)
+  py = "${pkgs.python3}/bin/python3";
+  launcher = pkgs.writeShellScript "foxfire-qwen4-run" ''
+    set -eu
+    export PATH=/run/current-system/sw/bin:$PATH LD_LIBRARY_PATH=/run/opengl-driver/lib CUDA_MODULE_LOADING=LAZY CUDA_VISIBLE_DEVICES=0 HOME=/var/lib/foxfire/service-home
+    mkdir -p "$HOME"
+    [ "$(sha256sum ${p.engine}/bin/basalt | cut -d' ' -f1)" = "${p.engineSha256}" ] || { echo "foxfire: engine hash differs from profile ${cfg.profile}" >&2; exit 2; }
+    ${lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}") p.env)}
+    exec ${p.engine}/bin/basalt serve ${p.pack} --python ${serveEnv}/bin/python3 --host 127.0.0.1 --port ${toString cfg.enginePort} --alias ${cfg.modelId} ${lib.escapeShellArgs p.flags}
+  '';
+  profileType = lib.types.submodule {
+    options = {
+      engine = lib.mkOption { type = lib.types.str; description = "Engine store path (a string: built elsewhere, rooted under /var/lib/foxfire/gcroots)."; };
+      engineSha256 = lib.mkOption { type = lib.types.str; description = "sha256 of bin/basalt; the launcher refuses another binary."; };
+      pack = lib.mkOption { type = lib.types.str; default = "/var/lib/foxfire/packs-candidates/kaushikvira-3d7ac372/Qwen4-35B-A3B-NVFP4.basalt"; };
+      flags = lib.mkOption { type = lib.types.listOf lib.types.str; };
+      env = lib.mkOption { type = lib.types.attrsOf lib.types.str; default = { }; };
+      note = lib.mkOption { type = lib.types.str; default = ""; };
+    };
+  };
+  measuredFlags = [ "--max-context" "149504" "--max-running" "6" "--spec" "8" "--kv" "nvfp4" "--greedy" "--gpu" "0" "--vram-reserve-mib" "1024" "--drafter" "dflash2" ];
+in
+{
+  options.my.foxfire = {
+    enable = lib.mkEnableOption "FOXFIRE (engine, front, telemetry, gpuq)";
+    boot = lib.mkOption { type = lib.types.bool; default = true; description = "Start the FOXFIRE engine at boot (and keep Inkling off at boot)."; };
+    profile = lib.mkOption { type = lib.types.str; default = "c072w-d8"; description = "The engine profile foxfire-qwen4 runs (a key of profiles)."; };
+    modelId = lib.mkOption { type = lib.types.str; default = "qwen4-35b-a3b"; description = "The model id the engine reports."; };
+    legacyAliases = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ "inkling-2-mini" ]; description = "Temporary request aliases the front maps to modelId; responses always name modelId."; };
+    enginePort = lib.mkOption { type = lib.types.port; default = 18083; };
+    frontPort = lib.mkOption { type = lib.types.port; default = 18081; description = "Loopback port of the front (the OmniRoute socat forwards 192.168.133.3:18081 here)."; };
+    profiles = lib.mkOption {
+      type = lib.types.attrsOf profileType;
+      default = {
+        c072w-d8 = {
+          engine = "/nix/store/gwhkwybh9kp07q4585b5fz79j5vg5lkg-basalt-qwen4-oc-c072w-0.7.2";
+          engineSha256 = "9450ff8aceb5086230654e7d0724700e9d8cabdb9072bc9ac616744f052cd7e5";
+          flags = measuredFlags ++ [ "--health-loading" "503" ];
+          env = { BASALT_QWEN4_PROMPT_WHOLE = "1"; };
+          note = "OVERCLOCK winner: 0.7.2 + readiness + bounded MTP + one-part prompt reads; 1,563 / 1,569 / 1,567 validated tasks per GPU-hour";
+        };
+        integrated-d8 = {
+          engine = "/nix/store/6inkjaawc0b8m87fh6s1w7ck49wjq5il-basalt-qwen4-integrated-0.7.0";
+          engineSha256 = "430c86247ef03fe404245e8d183da8b896ad50b2216ab85f296717ed0ae1df9c";
+          flags = measuredFlags;
+          note = "ASCEND-01 winner (rollback): 1,481 / 1,484 / 1,478";
+        };
+      };
+    };
+  };
+  config = lib.mkIf cfg.enable {
+    assertions = [ { assertion = cfg.profiles ? ${cfg.profile}; message = "my.foxfire.profile ${cfg.profile} is not in my.foxfire.profiles"; } ];
+    environment.etc."foxfire/profile".text = "${cfg.profile}\n${p.note}\n";
+    systemd.tmpfiles.rules = [ "d /var/lib/foxfire/telemetry 0755 root root -" "d /var/lib/foxfire/service-home 0755 root root -" ];
+    systemd.services.foxfire-qwen4 = {
+      description = "FOXFIRE primary inference engine (Qwen4-35B-A3B, profile ${cfg.profile}); experimental, gate v1/v2 FAIL";
+      after = [ "network.target" ];
+      wants = [ "foxfire-front.service" "foxfire-telemetry.service" ];
+      conflicts = [ "inkling2-rtx.service" ];
+      wantedBy = lib.optional cfg.boot "multi-user.target";
+      serviceConfig = { ExecStart = launcher; Restart = "on-failure"; RestartSec = 10; KillSignal = "SIGINT"; TimeoutStartSec = 300; TimeoutStopSec = 90; LimitCORE = 0; };
+    };
+    systemd.services.foxfire-front = {
+      description = "FOXFIRE compat front on 127.0.0.1:${toString cfg.frontPort} (readiness from model state, legacy aliases, request tool permissions, metadata telemetry)";
+      bindsTo = [ "foxfire-qwen4.service" ]; after = [ "foxfire-qwen4.service" ]; partOf = [ "foxfire-qwen4.service" ];
+      serviceConfig = {
+        ExecStart = "${py} ${./foxfire/compat_proxy.py} --listen 127.0.0.1:${toString cfg.frontPort} --upstream 127.0.0.1:${toString cfg.enginePort} --engine-model ${cfg.modelId} --legacy ${lib.concatStringsSep "," cfg.legacyAliases} --telemetry /var/lib/foxfire/telemetry/http.jsonl";
+        Restart = "always"; RestartSec = 3;
+      };
+    };
+    systemd.services.foxfire-telemetry = {
+      description = "FOXFIRE engine telemetry (per-request metadata from the engine's done lines; no prompt or response text)";
+      bindsTo = [ "foxfire-qwen4.service" ]; after = [ "foxfire-qwen4.service" ]; partOf = [ "foxfire-qwen4.service" ];
+      path = [ pkgs.systemd ];
+      serviceConfig = { ExecStart = "${py} ${./foxfire/telemetry.py} follow foxfire-qwen4 /var/lib/foxfire/telemetry/requests.jsonl"; Restart = "always"; RestartSec = 5; };
+    };
+    systemd.services.foxfire-gpuq = {
+      description = "FOXFIRE GPU experiment queue runner (one job at a time; resumes foxfire-qwen4 when the queue is empty)";
+      wantedBy = [ "multi-user.target" ];
+      path = [ pkgs.bash pkgs.coreutils pkgs.util-linux pkgs.procps pkgs.systemd pkgs.findutils pkgs.gnugrep pkgs.gnused ];
+      serviceConfig = { ExecStart = "${pkgs.bash}/bin/bash ${./foxfire/gpuq-runner.sh}"; Restart = "always"; RestartSec = 5; KillMode = "process"; };
+    };
+    environment.systemPackages = [ (pkgs.writeShellScriptBin "gpuq" ''exec ${pkgs.bash}/bin/bash ${./foxfire/gpuq} "$@"'') ];
+    # Inkling is a separate optional engine: installed, never started at boot while FOXFIRE boots (mkOverride 40 beats the inkling module's mkForce)
+    systemd.services.inkling2-rtx.wantedBy = lib.mkIf cfg.boot (lib.mkOverride 40 [ ]);
+  };
+}
