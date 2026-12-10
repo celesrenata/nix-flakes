@@ -30,6 +30,8 @@ let
       note = lib.mkOption { type = lib.types.str; default = ""; };
     };
   };
+  afEnv = { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QWEN4_NATIVE_WINDOW_ROWS = "1"; BASALT_QWEN4_AS04_LANE1_WS = "1"; BASALT_QWEN4_AS04_LANE1_VMM = "1";
+            BASALT_QWEN4_AS04_SPEC_ROWS = "1"; BASALT_QWEN4_AS04_GRAPH_MIB = "0"; };
   measuredFlags = [ "--max-context" "149504" "--max-running" "6" "--spec" "8" "--kv" "nvfp4" "--greedy" "--gpu" "0" "--vram-reserve-mib" "1024" "--drafter" "dflash2" ];
 in
 {
@@ -50,6 +52,23 @@ in
           flags = measuredFlags ++ [ "--health-loading" "503" ];
           env = { BASALT_QWEN4_PROMPT_WHOLE = "1"; };
           note = "OVERCLOCK winner: 0.7.2 + readiness + bounded MTP + one-part prompt reads; 1,563 / 1,569 / 1,567 validated tasks per GPU-hour";
+        };
+        # AFTERSHOCK arm F (HAWKEYE port + narrow verifier switch + AS-04 memory switches + AS-03 PAD+HALF + #2123). Selectable, not the
+        # default: production stays c072w-d8 until AS-06 justifies a replacement (docs/aftershock/AFTERSHOCK_REPORT.md).
+        af-balanced = {
+          engine = "/nix/store/7yi0zzqvnbqyqcbnhn8z6hsjzn885gpq-basalt-qwen4-as06-f-0.7.2";
+          engineSha256 = "dcf154e893d83193d1327252237d97392bad4ccd2055e0b9dd3a441086f3c619";
+          flags = measuredFlags ++ [ "--health-loading" "503" ];   # production reserve (1024 MiB), FP32 indexer, 149,504 context
+          env = afEnv;
+          note = "AFTERSHOCK F balanced: production reserve and context, FP32 indexer";
+        };
+        af-maxcap = {
+          engine = "/nix/store/7yi0zzqvnbqyqcbnhn8z6hsjzn885gpq-basalt-qwen4-as06-f-0.7.2";
+          engineSha256 = "dcf154e893d83193d1327252237d97392bad4ccd2055e0b9dd3a441086f3c619";
+          flags = [ "--max-context" "262144" "--max-running" "6" "--spec" "8" "--kv" "nvfp4" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128"
+                    "--drafter" "dflash2" "--indexer-fp8" "--health-loading" "503" ];
+          env = afEnv;
+          note = "AFTERSHOCK F maximum capacity: EXPERIMENTAL capacity testing only (128 MiB reserve, FP8 indexer, six x 262,144); not for production until sustained allocation stability is established";
         };
         integrated-d8 = {
           engine = "/nix/store/6inkjaawc0b8m87fh6s1w7ck49wjq5il-basalt-qwen4-integrated-0.7.0";

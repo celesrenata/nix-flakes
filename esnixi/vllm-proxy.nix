@@ -1,13 +1,30 @@
 { ... }:
 
 {
-  imports = [ ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ];
+  imports = [ ./comfy-worker.nix ./vllm-idle.nix ./qwen3-engine.nix ./inkling2-engine.nix ./foxfire.nix ];
+  my.foxfire.enable = true;   # FOXFIRE primary endpoint + gpuq (esnixi/foxfire.nix); Inkling stays installed, off at boot
 
   # The mkyt native engine is the sole 5090 coder. The source-built vLLM
   # coder (esnixi/vllm.nix: vllm.service, vllm-5090-fallback, vllm-switcher)
   # and its overlay were removed, so there is no vLLM rollback path any more;
   # OmniRoute reaches the coder directly on 8010.
   my.engines.qwen3Native.enable = true;
+  my.engines.inkling2Native.enable = true;   # inactive unit + inkling2-engine-switch; never started at boot
+  # RATFIRE II (authorized 2026-11-30): A-f6 pack (layers 20-23 MXFP8 -> NVFP4, Four Over Six rule), int8 drafter KV,
+  # six slots of up to 262,144 sharing 958,416 positions (oversubscribed; overflow waits, no errors measured).
+  # Rollback: "nvfp4f6-4x240k-af6" (4 x 245,760), or profile "nvfp4f6-4x160k", ratfire "spec" and the default native modelFile.
+  # RATFIRE Stampede (authorized 2026-12-01): pool engine (0048-0054, 0057) and a 32 GiB RAM conversation cache. Rollback: system-483
+  # (profile nvfp4f6-6x256k-af6-dkv4, ratfire dkv4, no conversation cache).
+  my.engines.inkling2Native.profile = "nvfp4f6-6x256k-af6-pool";
+  my.engines.inkling2Native.ratfire = "pool";
+  my.engines.inkling2Native.conversationCacheMiB = 32768;
+  my.engines.inkling2Native.modelFile = "/var/lib/vllm/models/ratfire2-A-f6-allnvfp4-dspark.basalt";
+  my.engines.inkling2Native.routing = {
+    url = "https://omniroute.celestium.life";
+    keyFile = "/run/secrets/omniroute_management_api_key";
+    qwenConnections = [ "e9bd13fb-c6b6-4c18-b42f-3395266348ce" ];
+    inklingConnections = [ "5db4fd17-c08c-4d8d-b61c-8104eae3f7ad" ];
+  };
   # Concurrency 4. KV pool = AUTO-FILL (0), which is the true reliable maximum.
   #
   # The device BUDGET is a hard ceiling (~29.52 GiB, set by an internal reserve,
@@ -36,7 +53,7 @@
   # 262144 would fit only 2 big jobs and re-punt 4 concurrent large jobs, so 4-up
   # concurrency is preserved by capping here.
   my.engines.qwen3Native.maxSeqs = 4;
-  my.engines.qwen3Native.maxTokens = 163840;
+  my.engines.qwen3Native.maxTokens = 262144;  # full model context; 4 x 262K overcommits the ~696K KV pool, so large concurrent jobs queue on KV admission
   my.engines.qwen3Native.kvPoolTokens = 0;
 
   services.nginx = {
