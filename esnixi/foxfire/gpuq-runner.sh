@@ -54,6 +54,12 @@ while :; do
   ( cd $J; if [ "$cap" -gt 0 ]; then exec setsid timeout -k 30 $cap bash $J/cmd > $J/stdout 2> $J/stderr; else exec setsid bash $J/cmd > $J/stdout 2> $J/stderr; fi ) &
   pid=$!; wait $pid; rc=$?
   pkill -9 -g $pid 2>/dev/null   # abandoned processes of this job (its own process group); the next job starts clean
+  # processes that left the job's process group (setsid / start_new_session servers) still carry GPUQ_JOB=$d in their
+  # environment: find and kill them too, so an orphaned server cannot hold the GPU into the next job
+  for e in /proc/[0-9]*/environ; do
+    tr '\0' '\n' < "$e" 2>/dev/null | grep -qx "GPUQ_JOB=$d" || continue
+    q=${e#/proc/}; q=${q%/environ}; log "killing $q left behind by $d"; kill -9 "$q" 2>/dev/null
+  done
   fin=$(date -Is)
   if [ $rc = 0 ]; then st=succeeded; [ -f $J/verdict ] && ! grep -qix "pass" $J/verdict && st=unsuccessful   # ran to the end; a verdict file that does not say exactly "pass" (fail, empty, garbled: a grader that crashed) is a failure
   elif [ $rc = 75 ] && [ $attempt -lt $MAX_ATTEMPTS ]; then st=retry
