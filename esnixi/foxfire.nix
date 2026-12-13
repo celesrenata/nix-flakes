@@ -62,6 +62,19 @@ in
           env = { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; };
           note = "CROWN CR-15 Rp: rc2 + --prefill 8192; 1,582.8 median validated tasks per GPU-hour (1.0147 x c072w-d8 matched), 147/185, cancel fix #2436";
         };
+        # PHOENIX profile H (docs/phoenix/CAPACITY_PROFILE.md): the qualified high-capacity long-context profile, rc2 with BASIN tiering at the FP32 indexer:
+        # 16 x 262,144 = 4,194,304 logical tokens, all 10,240 experts resident; corpus 147/185 (same ids as the default), E4 706/720, single-stream 1.002x,
+        # but 0.834x validated productivity on the prompt-heavy corpus, so it is selectable, not the default and not routed automatically.
+        crown-rc2-hc16x256k = {
+          engine = "/nix/store/x0rs6pki3cf8ysrdq3pw4y7xx4izwbvb-basalt-qwen4-crown-rc2-0.7.2";
+          engineSha256 = "549178402b3502e8d4b14c89157b93f59b97e69d930aad5a5883dc3ce88504ec";
+          flags = [ "--max-context" "262144" "--max-running" "16" "--slot-contexts" "262144x16" "--kv-resident" "20480" "--kv-ram-pool-mib" "49152"
+                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192"
+                    "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
+                    "--health-loading" "503" ];
+          env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; };
+          note = "PHOENIX profile H: rc2 16x262144 tiered FP32 (4.19M logical tokens), qualified high-capacity profile; not the default";
+        };
         # AFTERSHOCK arm F (HAWKEYE port + narrow verifier switch + AS-04 memory switches + AS-03 PAD+HALF + #2123). Selectable, not the
         # default: production stays c072w-d8 until AS-06 justifies a replacement (docs/aftershock/AFTERSHOCK_REPORT.md).
         af-balanced = {
