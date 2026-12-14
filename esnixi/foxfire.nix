@@ -38,7 +38,7 @@ in
   options.my.foxfire = {
     enable = lib.mkEnableOption "FOXFIRE (engine, front, telemetry, gpuq)";
     boot = lib.mkOption { type = lib.types.bool; default = true; description = "Start the FOXFIRE engine at boot (and keep Inkling off at boot)."; };
-    profile = lib.mkOption { type = lib.types.str; default = "crown-rc2-pf8192"; description = "The engine profile foxfire-qwen4 runs (a key of profiles)."; };
+    profile = lib.mkOption { type = lib.types.str; default = "f8d-pf8192"; description = "The engine profile foxfire-qwen4 runs (a key of profiles)."; };
     modelId = lib.mkOption { type = lib.types.str; default = "qwen4-35b-a3b"; description = "The model id the engine reports."; };
     legacyAliases = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ "inkling-2-mini" ]; description = "Temporary request aliases the front maps to modelId; responses always name modelId."; };
     enginePort = lib.mkOption { type = lib.types.port; default = 18083; };
@@ -54,7 +54,7 @@ in
           note = "OVERCLOCK winner: 0.7.2 + readiness + bounded MTP + one-part prompt reads; 1,563 / 1,569 / 1,567 validated tasks per GPU-hour";
         };
         # CROWN release closeout CR-15 (docs/crown/CR15_RESULTS.md): basalt-crown-rc2 (crown-rc + #2378, #2436 prefill cancel sync, #2415) with --prefill 8192.
-        # Qualified as release compatibility configuration (R0M-KV pack; Gate v1/v2 FAIL; no accuracy claim). Rollback: profile c072w-d8.
+        # Qualified as release compatibility configuration (R0M-KV pack; Gate v1/v2 FAIL; no accuracy claim). Rollback: profile c072w-d8. LEVIATHAN: kept selectable as the FP32 rollback of f8d-pf8192.
         crown-rc2-pf8192 = {
           engine = "/nix/store/x0rs6pki3cf8ysrdq3pw4y7xx4izwbvb-basalt-qwen4-crown-rc2-0.7.2";
           engineSha256 = "549178402b3502e8d4b14c89157b93f59b97e69d930aad5a5883dc3ce88504ec";
@@ -74,6 +74,46 @@ in
                     "--health-loading" "503" ];
           env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; };
           note = "PHOENIX profile H: rc2 16x262144 tiered FP32 (4.19M logical tokens), qualified high-capacity profile; not the default";
+        };
+        # LEVIATHAN ASCENDANT (docs/leviathan-ascendant/DEPLOYMENT.md): FP8 indexer with the doubled decode/verify selection budget (basalt-phx-fp8b, patches/phoenix/fp8-budget).
+        # Accepted trade-off (owner): E4 703/720 and a 128K-bucket watch item (RETRIEVAL_AND_CORRECTNESS.md); FP32 rc2 profiles stay selectable as rollback.
+        f8d-pf8192 = {
+          engine = "/nix/store/7rza1raywz8fccisvpj7zhbjw4anjdc9-basalt-qwen4-phx-fp8b-0.7.2";
+          engineSha256 = "db185cb2f09a17d3cdc45befe45ae974f2fd5bdcbed456661b7100a5c9d02d37";
+          flags = measuredFlags ++ [ "--prefill" "8192" "--indexer-fp8" "--health-loading" "503" ];
+          env = { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; };
+          note = "LEVIATHAN F8-D (primary coding profile): rc2 line + FP8 indexer at the 4096-cell budget; 6 x 149,504; 148/185 corpus, 1,628 validated tasks/GPU-h (1.029 x rc2)";
+        };
+        # FP8 high-capacity profiles use basalt-phx-fp8h (fp8b + the prompt-path ring knob) with BASALT_QWEN4_OWN_MIN_RING=1 (ring depth 33, chunk stays 8192).
+        f8h-hc16x256k = {
+          engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
+          engineSha256 = "14b9ff527b01aedc89ba93de775f85a227b3022d721e174355aa97bbd159f32b";
+          flags = [ "--max-context" "262144" "--max-running" "16" "--slot-contexts" "262144x16" "--kv-resident" "40960" "--kv-ram-pool-mib" "49152"
+                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192" "--indexer-fp8"
+                    "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
+                    "--health-loading" "503" ];
+          env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
+          note = "LEVIATHAN F8-H: 16 x 262,144 (4.19M logical tokens) FP8 with ring 33; 148/185, 1,451 to 1,456 validated tasks/GPU-h, zero expert-cache loans in the corpus; selectable, not routed automatically";
+        };
+        f8-20x256k = {
+          engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
+          engineSha256 = "14b9ff527b01aedc89ba93de775f85a227b3022d721e174355aa97bbd159f32b";
+          flags = [ "--max-context" "262144" "--max-running" "20" "--slot-contexts" "262144x20" "--kv-resident" "40960" "--kv-ram-pool-mib" "49152"
+                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192" "--indexer-fp8"
+                    "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
+                    "--health-loading" "503" ];
+          env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
+          note = "LEVIATHAN F8-20: 20 x 262,144 (5.24M logical tokens) FP8, 10,240 experts resident; see DEPLOYMENT.md for its qualification level; selectable only";
+        };
+        f8-12x1m = {
+          engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
+          engineSha256 = "14b9ff527b01aedc89ba93de775f85a227b3022d721e174355aa97bbd159f32b";
+          flags = [ "--max-context" "1048576" "--max-running" "12" "--slot-contexts" "1048576x12" "--kv-resident" "40960" "--kv-ram-pool-mib" "70000"
+                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192" "--indexer-fp8"
+                    "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
+                    "--health-loading" "503" ];
+          env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QSA_FP8_BUDGET_MULT = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
+          note = "LEVIATHAN F8-12M: 12 x 1,048,576 (12.58M logical tokens), 70,000 MiB pinned KV pool (about 30 GiB host RAM left); extreme-context profile, selectable only";
         };
         # AFTERSHOCK arm F (HAWKEYE port + narrow verifier switch + AS-04 memory switches + AS-03 PAD+HALF + #2123). Selectable, not the
         # default: production stays c072w-d8 until AS-06 justifies a replacement (docs/aftershock/AFTERSHOCK_REPORT.md).
