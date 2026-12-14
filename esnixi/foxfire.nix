@@ -103,7 +103,7 @@ in
                     "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
                     "--health-loading" "503" ];
           env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
-          note = "LEVIATHAN F8-20: 20 x 262,144 (5.24M logical tokens) FP8, 10,240 experts resident; see DEPLOYMENT.md for its qualification level; selectable only";
+          note = "FOXFIRE F8-20: 20 x 262,144 (5.24M logical tokens) FP8, 10,240 experts resident; qualified selectable (maximum qualified concurrency), loans persist at 20 sessions; not routed automatically";
         };
         f8-12x1m = {
           engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
@@ -113,7 +113,7 @@ in
                     "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
                     "--health-loading" "503" ];
           env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
-          note = "LEVIATHAN F8-12M: 12 x 1,048,576 (12.58M logical tokens), 70,000 MiB pinned KV pool (about 30 GiB host RAM left); extreme-context profile, selectable only";
+          note = "FOXFIRE F8-12M EXPERIMENTAL: 12 x 1,048,576 (12.58M logical tokens), 70,000 MiB pinned KV pool; RAM-guard request failure observed, retrieval not fully qualified; selectable only";
         };
         # AFTERSHOCK arm F (HAWKEYE port + narrow verifier switch + AS-04 memory switches + AS-03 PAD+HALF + #2123). Selectable, not the
         # default: production stays c072w-d8 until AS-06 justifies a replacement (docs/aftershock/AFTERSHOCK_REPORT.md).
