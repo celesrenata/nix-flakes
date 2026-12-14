@@ -89,11 +89,11 @@ in
           engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
           engineSha256 = "14b9ff527b01aedc89ba93de775f85a227b3022d721e174355aa97bbd159f32b";
           flags = [ "--max-context" "262144" "--max-running" "16" "--slot-contexts" "262144x16" "--kv-resident" "40960" "--kv-ram-pool-mib" "49152"
-                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192" "--indexer-fp8"
+                    "--kv" "nvfp4" "--spec" "8" "--drafter" "dflash2" "--greedy" "--gpu" "0" "--vram-reserve-mib" "128" "--prefill" "8192" "--indexer-fp8" "--vision" "dynamic"
                     "--expert-profile" "/nix/store/r0sqhl7xdhhmy74r6wqcd78vqwr7cpay-basalt-qwen4-upstream-ref-0.6.2/data/profiles/qwen4exp-40x256.prof"
                     "--health-loading" "503" ];
           env = afEnv // { BASALT_QWEN4_PROMPT_WHOLE = "1"; BASALT_QWEN4_OWN_MIN_RING = "1"; };
-          note = "FOXFIRE release default F8-H: 16 x 262,144 (4.19M logical tokens), FP8 indexer (2048/4096-cell budgets), ring 33; 148/185 corpus, zero expert-cache loans on the six-worker corpus";
+          note = "FOXFIRE release default F8-H: 16 x 262,144 (4.19M logical tokens), FP8 indexer (2048/4096-cell budgets), ring 33; 148/185 corpus, zero expert-cache loans on the six-worker corpus; image input on (--vision dynamic)";
         };
         f8-20x256k = {
           engine = "/nix/store/rz4xlqhchivq1b85z0kmv9icxlb9l794-basalt-qwen4-phx-fp8h-0.7.2";
