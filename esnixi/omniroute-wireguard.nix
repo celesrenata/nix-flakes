@@ -28,9 +28,6 @@
 
   # Keep Ollama private to the host and publish it only on the WireGuard IP.
   services.ollama.host = lib.mkForce "127.0.0.1";
-  services.nginx.virtualHosts."vllm-api".listen = lib.mkForce [
-    { addr = "127.0.0.1"; port = 2701; }
-  ];
   systemd.services.omniroute-ollama-proxy = {
     description = "Expose Ollama only through the OmniRoute WireGuard tunnel";
     after = [ "wireguard-omniroute.service" "ollama.service" ];
@@ -43,15 +40,4 @@
     };
   };
 
-  systemd.services.omniroute-vllm-proxy = {
-    description = "Expose the 5090 coder (nginx 2701 -> qwen27b) only through WireGuard";
-    after = [ "wireguard-omniroute.service" "nginx.service" ];
-    wants = [ "wireguard-omniroute.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:2701,bind=192.168.133.3,reuseaddr,fork TCP:127.0.0.1:2701";
-      Restart = "always";
-      RestartSec = "10s";
-    };
-  };
 }

@@ -3,7 +3,8 @@
 # GPU experiment queue (gpuq). Source of truth: the qwen-4-35b-a3b-rtx-5090 repo (deploy/foxfire, tools/gpuq). Experimental homelab deployment:
 # the model's fidelity gates v1/v2 are FAIL; this is not a qualification.
 #
-# One GPU engine at a time: foxfire-qwen4 conflicts with inkling2-rtx (Inkling stays installed as a separate optional engine, started by hand).
+# FOXFIRE is the only engine on the 5090 (Inkling and the Qwen 3.8 engine were removed 2026-12-14). OmniRoute reaches it over WireGuard
+# through omniroute-foxfire-proxy (192.168.133.3:18081 -> the loopback front).
 # The queue runner (foxfire-gpuq) stops whichever engine holds the card before a job and starts foxfire-qwen4 again as soon as nothing is queued.
 # Engine binaries are store paths built by the FOXFIRE flake on the Gremlins and imported here (rooted in /var/lib/foxfire/gcroots); a profile
 # pins one with its sha256, which the launcher checks before it starts.
@@ -40,7 +41,7 @@ in
     boot = lib.mkOption { type = lib.types.bool; default = true; description = "Start the FOXFIRE engine at boot (and keep Inkling off at boot)."; };
     profile = lib.mkOption { type = lib.types.str; default = "f8h-hc16x256k"; description = "The engine profile foxfire-qwen4 runs (a key of profiles)."; };
     modelId = lib.mkOption { type = lib.types.str; default = "qwen4-35b-a3b"; description = "The model id the engine reports."; };
-    legacyAliases = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ "inkling-2-mini" ]; description = "Temporary request aliases the front maps to modelId; responses always name modelId."; };
+    legacyAliases = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; description = "Request aliases the front maps to modelId; responses always name modelId. None since 2026-12-14 (qwen4-35b-a3b only)."; };
     enginePort = lib.mkOption { type = lib.types.port; default = 18083; };
     frontPort = lib.mkOption { type = lib.types.port; default = 18081; description = "Loopback port of the front (the OmniRoute socat forwards 192.168.133.3:18081 here)."; };
     profiles = lib.mkOption {
@@ -149,7 +150,6 @@ in
       description = "FOXFIRE primary inference engine (Qwen4-35B-A3B, profile ${cfg.profile}); experimental, gate v1/v2 FAIL";
       after = [ "network.target" ];
       wants = [ "foxfire-front.service" "foxfire-telemetry.service" ];
-      conflicts = [ "inkling2-rtx.service" ];
       wantedBy = lib.optional cfg.boot "multi-user.target";
       serviceConfig = { ExecStart = launcher; Restart = "on-failure"; RestartSec = 10; KillSignal = "SIGINT"; TimeoutStartSec = 300; TimeoutStopSec = 90; LimitCORE = 0; };
     };
@@ -157,7 +157,7 @@ in
       description = "FOXFIRE compat front on 127.0.0.1:${toString cfg.frontPort} (readiness from model state, legacy aliases, request tool permissions, metadata telemetry)";
       bindsTo = [ "foxfire-qwen4.service" ]; after = [ "foxfire-qwen4.service" ]; partOf = [ "foxfire-qwen4.service" ];
       serviceConfig = {
-        ExecStart = "${py} ${./foxfire/compat_proxy.py} --listen 127.0.0.1:${toString cfg.frontPort} --upstream 127.0.0.1:${toString cfg.enginePort} --engine-model ${cfg.modelId} --legacy ${lib.concatStringsSep "," cfg.legacyAliases} --telemetry /var/lib/foxfire/telemetry/http.jsonl";
+        ExecStart = "${py} ${./foxfire/compat_proxy.py} --listen 127.0.0.1:${toString cfg.frontPort} --upstream 127.0.0.1:${toString cfg.enginePort} --engine-model ${cfg.modelId} --legacy=${lib.concatStringsSep "," cfg.legacyAliases} --telemetry /var/lib/foxfire/telemetry/http.jsonl";
         Restart = "always"; RestartSec = 3;
       };
     };
@@ -174,7 +174,16 @@ in
       serviceConfig = { ExecStart = "${pkgs.bash}/bin/bash ${./foxfire/gpuq-runner.sh}"; Restart = "always"; RestartSec = 5; KillMode = "process"; };
     };
     environment.systemPackages = [ (pkgs.writeShellScriptBin "gpuq" ''exec ${pkgs.bash}/bin/bash ${./foxfire/gpuq} "$@"'') ];
-    # Inkling is a separate optional engine: installed, never started at boot while FOXFIRE boots (mkOverride 40 beats the inkling module's mkForce)
-    systemd.services.inkling2-rtx.wantedBy = lib.mkIf cfg.boot (lib.mkOverride 40 [ ]);
+    # OmniRoute (remote, over WireGuard) reaches the front through the tunnel IP only; the engine and front stay on loopback.
+    systemd.services.omniroute-foxfire-proxy = {
+      description = "Expose the FOXFIRE front (loopback ${toString cfg.frontPort}) only through the OmniRoute WireGuard tunnel";
+      after = [ "wireguard-omniroute.service" ];
+      wants = [ "wireguard-omniroute.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:${toString cfg.frontPort},bind=192.168.133.3,reuseaddr,fork TCP:127.0.0.1:${toString cfg.frontPort}";
+        Restart = "always"; RestartSec = "10s";
+      };
+    };
   };
 }
