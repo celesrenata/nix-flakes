@@ -1,6 +1,6 @@
 # torch-no-nvshmem
 #
-# nixpkgs' torch (2.14.x) enables NVSHMEM whenever CUDA is on
+# nixpkgs' torch (2.15.x) enables NVSHMEM whenever CUDA is on
 # (`withNvshmem ? cudaSupport && libnvshmem.meta.available`). NVSHMEM is a
 # multi-GPU one-sided-communication library; esnixi is a single-GPU (RTX 5090)
 # box, so it is unused at runtime, and building cudaPackages.libnvshmem from

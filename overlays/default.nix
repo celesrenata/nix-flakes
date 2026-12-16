@@ -26,7 +26,11 @@
     (import ./perplexity-desktop.nix)
     (import ./ltrace-skip-tests.nix)
     (import ./dcgm-skip-flaky-tests.nix)
+    (import ./sentence-transformers-skip-lstm-test.nix)
     (import ./lan-mouse-libgit2.nix)
+    (import ./hyprpaper-protocol-fix.nix)
+    (import ./hyprlock-hyprgraphics-fix.nix)
+    (import ./discord-build-info-fix.nix)
   ];
 
   # Desktop environment overlays: theming, emoji picker, calculator, DP-3 filter
@@ -56,7 +60,7 @@
     (import ./alvr-zstd.nix)
   ];
 
-  # AI/ML overlays: CUDA 13.3 pin, TensorRT, Ollama, xformers binary, distcc.
+  # AI/ML overlays: CUDA 13.5 pin, TensorRT, Ollama, xformers binary, distcc.
   # (The source-built vLLM stack -- overlays/vllm.nix with its torch 2.13
   # override -- was removed; the native qwen27b engine is the 5090 coder.)
   ai = [
@@ -73,15 +77,12 @@
     # hook without a source, keeping the intended CUDA 13 stack buildable.
     (final: prev:
       {
-        # Pin to cudaPackages_13_3 explicitly rather than the floating
-        # cudaPackages_13 alias. The nixos-unstable channel advanced
-        # cudaPackages_13 from 13.3 -> 13.4, and the nixpkgs cuda-bindings python
-        # module only knows a fixed set of CUDA versions and throws
-        # "Unsupported cuda-bindings version: 13.4". The entire AI accel stack
-        # here is written against 13.3 (the cccl patch below targets 13.3.3),
-        # so pin 13.3 for a consistent, buildable closure. Revisit once
-        # nixpkgs' cuda-bindings supports 13.4.
-        cudaPackages = prev.cudaPackages_13_3.overrideScope (cudaFinal: cudaPrev: {
+        # Pin to cudaPackages_13_5 explicitly rather than the floating
+        # cudaPackages_13 alias. nixpkgs' cuda-bindings python module only knows
+        # a fixed set of CUDA versions and throws "Unsupported cuda-bindings
+        # version" for unknown ones, so an explicit pin keeps the whole AI accel
+        # stack on one consistent, buildable CUDA closure across channel bumps.
+        cudaPackages = prev.cudaPackages_13_5.overrideScope (cudaFinal: cudaPrev: {
           cuda_compat = prev.runCommand "cuda_compat-stub-595.58.03" {
             meta = (cudaPrev.cuda_compat.meta or {}) // {
               platforms = [ "x86_64-linux" ];
@@ -91,36 +92,20 @@
             mkdir -p "$out/lib"
           '';
 
-          # CCCL 13.3.3.4.1: drop the "fix-invalid-cpp-syntax" patch (backport of
-          # NVIDIA/cccl PR #8771). The 13.3.3 redist source already contains that
-          # fix, so applying it fails with "Reversed (or previously applied) patch
-          # detected!" and aborts the build. This nixpkgs pin mis-gates the patch
-          # as `cudaAtLeast "13.2" && cudaOlder "13.4"` (it should stop at 13.3).
-          # Upstream fixed this in nixpkgs commit b01001ac7e20
-          # ("cudaPackages_13_3.cccl: don't patch 13.3+", 2026-09-22), which has
-          # not yet reached the nixos-unstable channel. Reproduce that fix locally
-          # by stripping the redundant patch. Remove this override once the pinned
-          # nixpkgs advances past b01001ac7e20.
-          cccl = cudaPrev.cccl.overrideAttrs (old: {
-            patches = builtins.filter
-              (p: !(prev.lib.hasInfix "fix-invalid-cpp-syntax" (p.name or "")))
-              (old.patches or []);
-          });
-
-          # NCCL 2.32.3-1: correct a stale source hash. nixpkgs (including
-          # master) pins the NVIDIA/nccl v2.32.3-1 tag tarball at
-          # sha256-ytAJn8F0QEHhUadiOmVKTUiL7lsUnasoP4MOv/t60xk=, but GitHub now
-          # serves a different archive for that tag (NVIDIA re-tagged / the
-          # auto-generated tarball changed), so the fixed-output fetch fails with
-          # a hash mismatch. Verified the CURRENT correct hash by independent
-          # `nix-prefetch-url --unpack` of
-          # https://github.com/NVIDIA/nccl/archive/refs/tags/v2.32.3-1.tar.gz
-          # -> sha256-xUllfdWAL0Ee9P9T9CZC2ddkPRnSXZXgwApgO398i6g= (matches the
-          # "got" value from the failing build). Override the fetched src hash to
-          # the real one. Remove this once nixpkgs updates the upstream pin.
+          # NCCL 2.32.7-1: correct a stale source hash. nixpkgs pins the
+          # NVIDIA/nccl v2.32.7-1 tag tarball (after its .git_archival.txt
+          # postFetch normalisation) at
+          # sha256-MlUF8m2yBTGcfq0t6Fd5W3rpsmQNC38EXctdfY/eVYs=, but GitHub now
+          # serves a different archive for that tag, so the fixed-output fetch
+          # fails with a hash mismatch. Verified the current hash independently:
+          # `nix store prefetch-file --unpack` of
+          # https://github.com/NVIDIA/nccl/archive/refs/tags/v2.32.7-1.tar.gz,
+          # apply the same sed as nixpkgs' postFetch, `nix hash path`
+          # -> sha256-KOZdtcINYsXe25MW22hYAVpSZ22OXI8qTeEddUTCrZ0= (matches the
+          # "got" value from the failing build). Remove once nixpkgs updates the pin.
           nccl = cudaPrev.nccl.overrideAttrs (old: {
             src = old.src.overrideAttrs (_: {
-              outputHash = "sha256-3OYSPfhYABe8Aj0Or58Vzg9CmY4aRCaqLlEIYWm6RqU";
+              outputHash = "sha256-KOZdtcINYsXe25MW22hYAVpSZ22OXI8qTeEddUTCrZ0=";
             });
           });
         });

@@ -32,7 +32,7 @@ hosts = {
 | **development** | GCC 13, CMake, Meson, Ninja, Node.js, Java, TypeScript, AWS CLI + CDK, k3s, Helm + plugins (secrets/diff/s3/git), helmfile, kustomize, kompose, kubevirt, krew, ccache, codex (AI coding agent), uv/pipx, nil (Nix LSP) |
 | **videoEditing** | Kdenlive, ffmpeg-full, mkvtoolnix, darktable, Blender |
 | **virtualization** | Docker (btrfs backend), QEMU/KVM + libvirtd + virt-manager, nested virtualization, IOMMU/GPU passthrough, Windows 11 container (dockurr/windows) with RDP + WinApps for seamless M365/Adobe app integration, bridge/macvlan networking |
-| **ai** | Ollama (CUDA, flash attention, 262K context, auto-loaded Qwen 3.6 models), native qwen3-27b-5090 engine (`qwen27b.service`, Qwen3.8-27B NVFP4 on sm120, 4 slots × 163K context, loopback port 8010 → nginx 2701 for OmniRoute), optional vLLM vision container (`vllm-vision-5090`, docker image, autoStart off, port 8011), Open WebUI (port 8776), CUDA toolkit, PyTorch + torchvision + torchaudio (nixpkgs torch 2.14), transformers, diffusers, accelerate, HuggingFace model management, model directory ownership management |
+| **ai** | Ollama (CUDA, flash attention, 262K context, auto-loaded Qwen 3.6 models), native qwen3-27b-5090 engine (`qwen27b.service`, Qwen3.8-27B NVFP4 on sm120, 4 slots × 163K context, loopback port 8010 → nginx 2701 for OmniRoute), optional vLLM vision container (`vllm-vision-5090`, docker image, autoStart off, port 8011), Open WebUI (port 8776), CUDA toolkit, PyTorch + torchvision + torchaudio (nixpkgs torch 2.15), transformers, diffusers, accelerate, HuggingFace model management, model directory ownership management |
 
 ### Overlay Groups
 
@@ -44,7 +44,7 @@ Each profile also selects package overlays:
 | **desktop** | materialyoucolor, end-4-dots, fuzzel-emoji, wofi-calc, dots-hyprland-dp3-filter |
 | **development** | helmfile, jetbrains-toolbox, LaTeX, nix-static, MCP servers, inline-snapshot-fix |
 | **gaming** | protontweaks, wivrn-fix |
-| **ai** | CUDA 13.3 pin, TensorRT, Ollama (GCC 13 build), xformers-bin, distcc builds |
+| **ai** | CUDA 13.5 pin, TensorRT, Ollama (GCC 13 build), xformers-bin, distcc builds (opencv, kernel; not ollama) |
 
 ### Disabling Groups
 

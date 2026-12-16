@@ -17,7 +17,7 @@ in
 
     environment.systemPackages = with pkgs; [
       libGL
-      nvtopPackages.full
+      nvtop
       mesa-demos
       vulkan-tools
       libva-utils

@@ -1,4 +1,4 @@
-# Ollama overlay: bump to v0.32.13 (Qwen 3.8 support) + CUDA/distcc build fixes
+# Ollama overlay: bump to v0.32.13 (Qwen 3.8 support) + CUDA build fixes
 final: prev:
 let
   cudaMerged = prev.cudaPackages.cudatoolkit;
@@ -40,23 +40,19 @@ in {
           -P $NIX_BUILD_TOP/source/llama/compat/apply-patch.cmake )
     '';
 
-    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [ prev.distcc prev.ccache ];
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [ prev.ccache ];
 
     preBuild = ''
       export CUDAToolkit_ROOT=${cudaMerged}
       export CUDA_PATH=${cudaMerged}
       export FETCHCONTENT_SOURCE_DIR_LLAMA_CPP=$TMPDIR/llama-cpp-src
-      export DISTCC_DIR="$TMPDIR/distcc"
-      mkdir -p "$DISTCC_DIR"
-      export DISTCC_HOSTS="localhost/16 10.1.1.12/16,lzo 10.1.1.13/16,lzo 10.1.1.14/16,lzo 10.1.1.15/16,lzo"
-      export CMAKE_C_COMPILER_LAUNCHER="distcc;ccache"
-      export CMAKE_CXX_COMPILER_LAUNCHER="distcc;ccache"
+      export CMAKE_C_COMPILER_LAUNCHER=ccache
+      export CMAKE_CXX_COMPILER_LAUNCHER=ccache
       export CMAKE_CUDA_COMPILER_LAUNCHER=ccache
       export CCACHE_DIR="$TMPDIR/ccache"
       export CCACHE_MAXSIZE=50G
       mkdir -p "$TMPDIR/ccache"
     '' + (old.preBuild or "");
 
-    __noChroot = true;
   });
 }

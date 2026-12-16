@@ -23,6 +23,12 @@
     enable = true;
     libraries = with pkgs; [
       zlib
+      # Pillow in the Quickshell venv (~/.local/state/quickshell/.venv) links
+      # libjpeg.so.62 dynamically. Without it switchwall.sh's colour generator
+      # dies on `from PIL import Image`, material_colors.scss stays empty,
+      # colors.json is never regenerated and the OpenRGB gradient keeps cycling
+      # a stale palette.
+      libjpeg
       openssl
       sdl2-real
       openal
@@ -45,8 +51,8 @@
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
     download-buffer-size = 8589934592; # 8gb
-    cores = 20;
-    max-jobs = 4;
+    cores = 12;     # max-jobs x cores = 24 = esnixi CPUs; 4x20 oversubscribed and made timing-based tests flake (apscheduler)
+    max-jobs = 2;
     sandbox = "relaxed"; # Allow __noChroot for distcc-accelerated builds
   };
   

@@ -20,11 +20,11 @@ let
   #    '';
   #  });
   nvidia-package = config.boot.kernelPackages.nvidiaPackages.mkDriver ({
-    version = "620.70.06";
-    sha256_64bit = "sha256-KRGOOr0IwHVZvMo9nHYjjQOUkK8DYqLlvPy+cgSv1LE=";
+    version = "620.85.02";
+    sha256_64bit = "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=";
     sha256_aarch64 = "";
-    openSha256 = "sha256-dV8vzniUl3UJoG2Q3KdoUJigLRuQeTniUfB670gb1Mw=";
-    settingsSha256 = "sha256-CFBRmXFJ9eAf5BRlHMBolahz1Pshr9giI7zcZC29oZ8=";
+    openSha256 = "sha256-pMAfJikevW482raBJdRBfqMwP9tJemA2znTVJRumPCo=";
+    settingsSha256 = "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws=";
     persistencedSha256 = "";
   });
 in
@@ -35,7 +35,7 @@ in
 
   environment.systemPackages = with pkgs; [
     libGL
-    nvtopPackages.full
+    nvtop
   ];
   
   hardware.graphics = {

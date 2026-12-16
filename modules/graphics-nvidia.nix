@@ -33,7 +33,7 @@ in {
   # Add NVIDIA-specific packages
   environment.systemPackages = with pkgs; [
     nvidia-container-toolkit
-    nvtopPackages.full
+    nvtop
   ];
 
   # CDI-based container runtime configuration
