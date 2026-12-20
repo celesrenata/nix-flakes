@@ -224,6 +224,13 @@ in
     source = ./scripts/apply-idle-config.sh;
   };
 
+  # Gitea git credential helper: reads the sops-nix `gitea_token` secret so
+  # `git push` to git.celestium.life never prompts for a username/password.
+  home.file.".local/bin/git-credential-gitea-sops" = {
+    executable = true;
+    source = ./scripts/git-credential-gitea-sops;
+  };
+
   home.file.".local/bin/sync-rgb.sh" = {
     executable = true;
     source = ./scripts/sync-rgb.sh;

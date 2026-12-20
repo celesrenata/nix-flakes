@@ -1,5 +1,5 @@
 # Development tools and programming environment
-{ inputs, lib, pkgs, ... }:
+{ inputs, lib, pkgs, config, ... }:
 
 {
   # VSCode configuration
@@ -17,6 +17,16 @@
   programs.git = {
     enable = true;
     lfs.enable = true;
+    # Gitea (git.celestium.life) credential helper: reads the sops-nix
+    # `gitea_token` secret (materialised at /run/secrets/gitea_token) via the
+    # helper script, so `git push` over HTTPS never prompts for a
+    # username/password. Host-scoped (credential.<url>.helper) so it only
+    # applies to git.celestium.life and leaves the global AWS CodeCommit
+    # helper untouched for other hosts.
+    settings = {
+      credential."https://git.celestium.life".helper =
+        "!${config.home.homeDirectory}/.local/bin/git-credential-gitea-sops";
+    };
   };
 
   # Development packages

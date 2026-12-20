@@ -38,6 +38,14 @@
         mode = "0440";
         group = "wheel";
       };
+      gitea_token = {
+        # Gitea (git.celestium.life) access token for the git credential helper
+        # (home/system/scripts/git-credential-gitea-sops), so `git push` over
+        # HTTPS never prompts for a username/password. Readable by the user group
+        # so the per-user helper can decrypt it on demand.
+        mode = "0440";
+        group = "users";
+      };
     };
   };
 }
