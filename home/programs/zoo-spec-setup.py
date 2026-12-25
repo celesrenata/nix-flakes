@@ -3,13 +3,30 @@
 import json, os, shutil, sys
 from pathlib import Path
 
-def configure(profile_path, *mode_paths):
+def configure(profile_path, api_key_path, *mode_paths):
     path = Path(profile_path)
     modes_to_merge = [json.loads(Path(mode_path).read_text()) for mode_path in mode_paths]
     if not path.is_file():
         return False
     data = json.loads(path.read_text())
     profiles = data["providerProfiles"]
+    # Inject the live OmniRoute usage key from the sops-managed secret so a config
+    # reset (or a fresh import) never reverts the profiles to the "local"
+    # placeholder, which the gateway rejects with AUTH_002. The key is read at
+    # activation time and written into the import file only; it is never
+    # committed to the repo. A missing/unreadable secret is non-fatal: the
+    # existing keys are left untouched and a warning is printed.
+    api_key = None
+    try:
+        if api_key_path and os.path.isfile(api_key_path) and os.access(api_key_path, os.R_OK):
+            api_key = Path(api_key_path).read_text().strip()
+    except OSError:
+        api_key = None
+    if api_key:
+        for profile in profiles["apiConfigs"].values():
+            profile["openAiApiKey"] = api_key
+    else:
+        print(f"WARNING: could not read OmniRoute API key from {api_key_path}; leaving existing keys", file=sys.stderr)
     available = {value.get("id") for value in profiles["apiConfigs"].values()}
     required = {"omni-hybrid-planner", "omni-local-gremlin", "omni-local-long"}
     missing = required - available
@@ -34,8 +51,13 @@ def configure(profile_path, *mode_paths):
     profiles["apiConfigs"]["OmniRoute-Local-M5-Reader"] = reader
     # Task-level tiers retain the category profile and its reasoning effort.
     # Explicit local profiles remain available; custom reasoning modes use hybrid roots.
+    # Fleet re-measure (2026-12-24): the reader lanes moved off Granite 4.2 8B
+    # (65,536) onto qwen4-35b-a3b on vLLM (262,144), and the planner lanes moved
+    # onto deepseek-v4.1-flash-1017 on llama.cpp (1,048,576). A stale reader pin
+    # made auto-condense fire at ~51k on a 262k backend.
     hybrid_reader = dict(reader)
     hybrid_reader.update(id="omni-hybrid-reader", openAiModelId="hybrid/reader")
+    hybrid_reader["openAiCustomModelInfo"] = {**hybrid_reader["openAiCustomModelInfo"], "contextWindow": 262144}
     profiles["apiConfigs"]["OmniRoute-Hybrid-Reader"] = hybrid_reader
     research = dict(profiles["apiConfigs"]["OmniRoute-Local-Long"])
     research.update(id="omni-hybrid-research", openAiModelId="hybrid/research")
@@ -43,7 +65,10 @@ def configure(profile_path, *mode_paths):
     profiles["apiConfigs"]["OmniRoute-Hybrid-Research"] = research
     for profile in profiles["apiConfigs"].values():
         model = profile.get("openAiModelId", "")
-        if model.startswith("hybrid/") and model not in {"hybrid/reader", "hybrid/tiny"}:
+        if model == "hybrid/planner":
+            # DeepSeek V4.1 1017 flash on llama.cpp serves 1,048,576 per slot.
+            profile["openAiCustomModelInfo"] = {**profile.get("openAiCustomModelInfo", {}), "contextWindow": 1048576}
+        elif model.startswith("hybrid/") and model not in {"hybrid/reader", "hybrid/tiny"}:
             profile["openAiCustomModelInfo"] = {**profile.get("openAiCustomModelInfo", {}), "contextWindow": 262144}
         elif model == "local/5090":
             profile["openAiCustomModelInfo"] = {**profile.get("openAiCustomModelInfo", {}), "contextWindow": 163840}

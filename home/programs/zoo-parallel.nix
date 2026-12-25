@@ -58,6 +58,6 @@ in {
   '') ];
   home.activation.zooNativeParallel = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     $DRY_RUN_CMD ${pkgs.python3}/bin/python3 ${root}/zoo-spec-setup.py \
-      "$HOME/.config/Code/User/omniroute-zoo-profiles.json" ${root}/zoo-spec-mode.json ${root}/zoo-project-reader-mode.json ${root}/zoo-project-research-mode.json
+      "$HOME/.config/Code/User/omniroute-zoo-profiles.json" /run/secrets/omniroute_zoo_api_key ${root}/zoo-spec-mode.json ${root}/zoo-project-reader-mode.json ${root}/zoo-project-research-mode.json
   '';
 }
